@@ -24,6 +24,9 @@ if [[ $_input =~ $_re ]]; then
   _sid="${_sid//[^A-Za-z0-9._-]/_}"
   _marker="${BASH_SOURCE[0]%/*}/../run/seat-pending.$_sid"
   if [ -n "$_sid" ] && [ -f "$_marker" ]; then
+    if [ "${AGMSG_GLOBAL_HOOK:-}" = 1 ] && grep -qF "scripts/seat-reminder.sh" "${2:-}/.claude/settings.local.json" 2>/dev/null; then
+      exit 0
+    fi
     while IFS= read -r _line || [ -n "$_line" ]; do
       printf '%s\n' "$_line"
     done < "$_marker"

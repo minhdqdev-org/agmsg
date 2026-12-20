@@ -898,3 +898,20 @@ test('Windows: a pipe that comes back under the same name is used again within a
   assert.deepEqual(seatBrief(revived), { state: 'addressable', reason: '' });
   await revived.stop();
 });
+
+test('a seat named by AGMSG_AGENT is reached from a folder it never joined', async (t) => {
+  const { state, channel } = channelFixture(t);
+  state.record = { project: '/somewhere/else', identity_by: 'env' };
+  await channel.pollOnce();
+  assert.equal(state.sent, 1);
+  await channel.stop();
+});
+
+test('a seat recorded from a folder it never joined stays blocked when the folder named it', async (t) => {
+  const { state, channel } = channelFixture(t);
+  state.record = { project: '/somewhere/else' };
+  await channel.pollOnce();
+  assert.deepEqual(seatBrief(channel), { state: 'blocked', reason: 'role_session_project_mismatch' });
+  assert.equal(state.sent, 0);
+  await channel.stop();
+});

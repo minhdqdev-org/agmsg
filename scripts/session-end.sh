@@ -16,6 +16,12 @@ if [ -n "${GROK_SESSION_ID:-}" ] || [ -n "${GROK_HOOK_EVENT:-}" ]; then
   exit 0
 fi
 
+# Fired from the machine-wide hooks (agmsg delivery global): a folder that has
+# its own agmsg hooks is handled by those.
+if [ "${AGMSG_GLOBAL_HOOK:-}" = 1 ] && grep -qF "scripts/$(basename "$0")" "${2:-}/.claude/settings.local.json" 2>/dev/null; then
+  exit 0
+fi
+
 # SessionEnd hook — symmetric counterpart of session-start.sh.
 #
 # Usage: session-end.sh <type> <project_path>

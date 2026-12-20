@@ -1026,7 +1026,9 @@ _handle_install_changed() {
 }
 
 # Resolve subscription set.
-PAIRS="$("$SCRIPT_DIR/identities.sh" "$PROJECT_PATH" "$AGENT_TYPE")"
+SELF_FLAG=--self
+[ -z "$ACTIVE_NAME" ] || [ "$ACTIVE_NAME" = "${AGMSG_AGENT:-}" ] || SELF_FLAG=""
+PAIRS="$("$SCRIPT_DIR/identities.sh" "$PROJECT_PATH" "$AGENT_TYPE" $SELF_FLAG)"
 if [ -n "$ACTIVE_NAME" ]; then
   PAIRS=$(printf '%s\n' "$PAIRS" | awk -v n="$ACTIVE_NAME" -F'\t' 'NF >= 2 && $2 == n')
 fi

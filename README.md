@@ -293,6 +293,16 @@ the manual fallback.
 
 ## Delivery modes
 
+### Name an agent instead of tying it to a folder (Claude Code)
+
+```sh
+agmsg delivery global on     # once per machine: adds agmsg's hooks to ~/.claude/settings.json
+AGMSG_AGENT=lead claude      # in any folder, on any machine that has joined `lead`
+```
+
+`AGMSG_AGENT` makes the session that agent in every team where the name is joined as Claude Code, whatever its folder. `delivery global on` makes the delivery hooks run in every folder; a session without an agent name, and without a joined folder, is left alone. A folder that already has its own agmsg hooks keeps using those. `agmsg delivery global off` removes them.
+
+
 How incoming messages reach your agent. Pick one at first join via the prompt, or change it later with `/agmsg delivery <name>` (`/agmsg mode` still works as an alias; from a shell: `agmsg delivery <name>`). On Claude Code and Codex the prompt offers agmsgd first, as the recommended choice, and lists the monitor as **`monitor (legacy)`** (the mode value is still `monitor`). Installing or updating never turns agmsgd on by itself, and an update changes nothing about the mode you already use.
 
 | mode | mechanism | latency | who it's for |
@@ -521,6 +531,7 @@ teams too).
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `AGMSG_AGENT` | (unset) | Name this session, e.g. `AGMSG_AGENT=lead claude`. The session is that agent in every team where the name is joined with its agent type, whatever folder it starts in. Without it the folder decides. With `agmsg delivery global on` (Claude Code) no folder needs setting up for delivery either. |
 | `AGMSG_STORAGE_PATH` | `<skill>/db` | Directory holding the SQLite message store (`messages.db`). Override to relocate the store — handy for tests, sandboxes, or running isolated instances. |
 | `AGMSG_PLUGIN_DIRS` | (unset) | `:`-separated extra directories to search for external drivers, in addition to `<skill>/plugins`. Each holds `<axis>/<name>/` subdirs. Drivers found here are still ignored until opted into with `agmsg plugin trust`. See [docs/plugins.md](docs/plugins.md). |
 

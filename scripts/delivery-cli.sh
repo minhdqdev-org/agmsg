@@ -43,11 +43,16 @@ _usage() {
   cat >&2 <<'USAGE'
 usage: agmsg delivery [status|modes] [--type <type>] [--project <path>]
        agmsg delivery agmsgd|monitor|turn|both|off [--type <type>] [--project <path>]
+       agmsg delivery global on|off|status
 USAGE
 }
 
-ACTION="status" TYPE="" PROJECT=""
+ACTION="status" TYPE="" PROJECT="" GLOBAL_SUB=""
 case "${1:-}" in
+  global)
+    ACTION=global; shift
+    case "${1:-}" in on|off|status) GLOBAL_SUB="$1"; shift ;; *) GLOBAL_SUB=status ;; esac
+    ;;
   status|modes|agmsgd|monitor|turn|both|off) ACTION="$1"; shift ;;
   ''|--*) ;;
   *) _usage; exit 2 ;;
@@ -104,6 +109,21 @@ case "$ACTION" in
 esac
 
 case "$ACTION" in
+  global)
+    [ "$TYPE" = claude-code ] || { echo "agmsg delivery: machine-wide hooks exist for claude-code only" >&2; exit 1; }
+    if [ "$GLOBAL_SUB" = on ]; then
+      case "$offer" in
+        agmsgd=on) ;;
+        agmsgd=not-running*) bash "$SCRIPT_DIR/daemon.sh" start || { echo "agmsg delivery: agmsgd could not be started; nothing was changed" >&2; exit 1; } ;;
+        agmsgd=available) bash "$SCRIPT_DIR/daemon.sh" enable || { echo "agmsg delivery: agmsgd was not turned on; nothing was changed" >&2; exit 1; } ;;
+        *) echo "agmsg delivery: agmsgd is not available here: ${offer#*reason=}" >&2; exit 1 ;;
+      esac
+    fi
+    bash "$SCRIPT_DIR/delivery.sh" global "$GLOBAL_SUB"
+    if [ "$GLOBAL_SUB" = on ]; then
+      echo "Every Claude Code session on this machine now starts agmsg's delivery. A session with an agent name (AGMSG_AGENT=<name>, or a folder that joined) receives its messages; any other session is left alone. Undo with: agmsg delivery global off"
+    fi
+    ;;
   modes)
     # What may be chosen here, one line, for the mode prompt: the type's modes
     # narrowed by the terminal's (agmsgd added where the terminal carries it and

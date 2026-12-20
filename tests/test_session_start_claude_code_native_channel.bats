@@ -571,3 +571,25 @@ SQL
   grep -Fq 'agmsgd is running and will deliver' <<< "$output"
   refute grep -Fq 'invoke the Monitor tool' <<< "$output"
 }
+
+@test "session-start: a session named by AGMSG_AGENT is delivered to in every team of that name, from any folder" {
+  _mark_daemon_ready
+  bash "$SCRIPTS/join.sh" team2 alice claude-code "/tmp/agmsg-another-folder" >/dev/null
+  run env AGMSG_AGENT=alice AGMSG_AGENT_PID=$$ AGMSG_RESOLVE_PROJECT=0 CLAUDE_CODE_MESSAGING_SOCKET="uds:/tmp/cc-socks/sid-env.sock" \
+    bash "$SCRIPTS/session-start.sh" claude-code "/tmp/agmsg-a-folder-never-joined" <<< '{"session_id":"sid-env"}'
+  [ "$status" -eq 0 ]
+  grep -qF "agmsgd is running and will deliver" <<<"$output"
+  refute grep -q "invoke the Monitor tool" <<<"$output"
+  for t in team team2; do
+    grep -qx 'identity_by=env' "$RUN_DIR/role-session.${t}__alice"
+    grep -qx 'messaging_socket=/tmp/cc-socks/sid-env.sock' "$RUN_DIR/role-session.${t}__alice"
+  done
+}
+
+@test "session-start: without AGMSG_AGENT an unjoined folder gets nothing" {
+  _mark_daemon_ready
+  run env AGMSG_AGENT_PID=$$ AGMSG_RESOLVE_PROJECT=0 CLAUDE_CODE_MESSAGING_SOCKET="uds:/tmp/cc-socks/sid-none.sock" \
+    bash "$SCRIPTS/session-start.sh" claude-code "/tmp/agmsg-a-folder-never-joined" <<< '{"session_id":"sid-none"}'
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}

@@ -156,7 +156,7 @@ PROJECT="$(agmsg_resolve_project "$PROJECT" "$TYPE")"
 # Consume exact (team, agent) TSV rows instead of independently flattened
 # agent/team lists. For multiple agents, preserve the existing first-agent
 # policy, but subscribe only to that agent's actual team rows.
-IDENTITIES=$("$SCRIPT_DIR/identities.sh" "$PROJECT" "$TYPE")
+IDENTITIES=$("$SCRIPT_DIR/identities.sh" "$PROJECT" "$TYPE" --self)
 [ -n "$IDENTITIES" ] || exit 0
 
 AGENT=""

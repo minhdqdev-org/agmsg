@@ -269,12 +269,13 @@ _agmsg_role_session_set_messaging_unlocked() {   # <team> <agent> <messaging_soc
   {
     while IFS= read -r line || [ -n "$line" ]; do
       case "$line" in
-        messaging_socket=*|claude_config_dir=*|messaging_token=*|messaging_blocked=*) ;;
+        messaging_socket=*|claude_config_dir=*|messaging_token=*|messaging_blocked=*|identity_by=*) ;;
         session=*) [ -z "$bare_sid" ] && printf '%s\n' "$line" ;;
         *) printf '%s\n' "$line" ;;
       esac
     done < "$path"
     [ -z "$bare_sid" ] || printf 'session=%s\n' "$bare_sid"
+    [ "${AGMSG_AGENT:-}" != "$agent" ] || printf 'identity_by=env\n'
     [ -z "$socket" ] || printf 'messaging_socket=%s\n' "$socket"
     [ -z "$config_dir" ] || printf 'claude_config_dir=%s\n' "$config_dir"
     [ -z "$token" ] || printf 'messaging_token=%s\n' "$token"

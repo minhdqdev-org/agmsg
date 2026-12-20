@@ -71,12 +71,14 @@ PROJECT="$(agmsg_resolve_project "$PROJECT" "$TYPE")"
 SESSION_ID="$(agmsg_normalize_instance_id "$SESSION_ID" "$TYPE")"
 
 # Find the team(s) this name is registered to for the given project/type.
+SELF_FLAG=""
+[ "$NAME" != "${AGMSG_AGENT:-}" ] || SELF_FLAG=--self
 TEAMS=""
 while IFS=$'\t' read -r team agent; do
   [ -z "$team" ] && continue
   [ "$agent" = "$NAME" ] || continue
   TEAMS="${TEAMS:+$TEAMS$'\n'}$team"
-done < <("$SCRIPT_DIR/identities.sh" "$PROJECT" "$TYPE")
+done < <("$SCRIPT_DIR/identities.sh" "$PROJECT" "$TYPE" $SELF_FLAG)
 
 if [ -z "$TEAMS" ]; then
   echo "status=not_registered"

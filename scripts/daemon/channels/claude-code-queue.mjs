@@ -210,7 +210,7 @@ export function createClaudeCodeQueueChannel({
     const seat = seatKey(team, agent);
     // A project that chose something other than agmsgd gets no nudges.
     const chosen = readSession(join(installRoot, "run"), team, agent);
-    const optedOut = chosen.state === "present" && chosen.record.type === "claude-code"
+    const optedOut = chosen.state === "present" && chosen.record.type === "claude-code" && chosen.record.identity_by !== "env"
       ? optedOutOfAgmsgd(installRoot, "claude-code", chosen.record.project)
       : "";
     if (optedOut) {
@@ -245,7 +245,8 @@ export function createClaudeCodeQueueChannel({
       return;
     }
     const registeredProjects = registrationProjects(teamConfig, agent);
-    if (registeredProjects.length === 0 || !registeredProjects.some((project) => sameProject(project, record.project))) {
+    const namedByEnv = record.identity_by === "env";
+    if (registeredProjects.length === 0 || (!namedByEnv && !registeredProjects.some((project) => sameProject(project, record.project)))) {
       saveSeat(book, { seat, messagingSocket: record.messaging_socket, state: "blocked", reason: "role_session_project_mismatch" });
       return;
     }

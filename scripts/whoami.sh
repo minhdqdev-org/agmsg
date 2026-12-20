@@ -69,7 +69,7 @@ fi
 
 # Exact (project, type) matches come from the shared identities helper.
 # Format: each line "<team>\t<agent>".
-EXACT_MATCHES="$("$SCRIPT_DIR/identities.sh" "$PROJECT_PATH" "$AGENT_TYPE")"
+EXACT_MATCHES="$("$SCRIPT_DIR/identities.sh" "$PROJECT_PATH" "$AGENT_TYPE" --self)"
 
 # Suggestions = any agents of this type registered elsewhere, plus the list
 # of all teams on disk. These still need a full scan since identities.sh is

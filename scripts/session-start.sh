@@ -22,6 +22,12 @@ if [ -n "${GROK_SESSION_ID:-}" ] || [ -n "${GROK_HOOK_EVENT:-}" ]; then
   exit 0
 fi
 
+# Fired from the machine-wide hooks (agmsg delivery global): a folder that has
+# its own agmsg hooks is handled by those.
+if [ "${AGMSG_GLOBAL_HOOK:-}" = 1 ] && grep -qF "scripts/$(basename "$0")" "${2:-}/.claude/settings.local.json" 2>/dev/null; then
+  exit 0
+fi
+
 # SessionStart hook for delivery modes `monitor` and `both`.
 #
 # Usage: session-start.sh <type> <project_path>
@@ -75,7 +81,7 @@ source "$SCRIPT_DIR/lib/close-fds.sh"
 source "$SCRIPT_DIR/lib/terminal-context-line.sh"
 
 # Identity sanity check — no point launching a watcher with an empty pair set.
-PAIRS=$("$SCRIPT_DIR/identities.sh" "$PROJECT" "$TYPE" 2>/dev/null || true)
+PAIRS=$("$SCRIPT_DIR/identities.sh" "$PROJECT" "$TYPE" --self 2>/dev/null || true)
 # No registration resolves here. Before giving up, the seat self-repair below
 # (once the session id is read) may find this session's seat from its own pane:
 # a member pulled back with no registration still has its seat record here.
@@ -122,7 +128,7 @@ if [ -z "$PAIRS" ]; then
       _sr_sid="$SESSION_ID"
       case "$_sr_sid" in unknown-*) _sr_sid="" ;; esac
       agmsg_seat_self_repair "${_sr_seat%%	*}" "${_sr_seat#*	}" "$TYPE" "$PROJECT" "$_sr_sid"
-      PAIRS=$("$SCRIPT_DIR/identities.sh" "$PROJECT" "$TYPE" 2>/dev/null || true)
+      PAIRS=$("$SCRIPT_DIR/identities.sh" "$PROJECT" "$TYPE" --self 2>/dev/null || true)
     fi
     unset _sr_seat _sr_sid
   fi

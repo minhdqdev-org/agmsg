@@ -22,7 +22,9 @@ agmsg_subscription_pairs() {
   local scripts_dir="$SKILL_DIR/scripts"
   local pairs filtered skipped skip_facts held state result cc
 
-  pairs="$("$scripts_dir/identities.sh" "$project" "$type")"
+  local self_flag=--self
+  [ -z "$active_name" ] || [ "$active_name" = "${AGMSG_AGENT:-}" ] || self_flag=""
+  pairs="$("$scripts_dir/identities.sh" "$project" "$type" $self_flag)"
   if [ -n "$active_name" ]; then
     pairs=$(printf '%s\n' "$pairs" | awk -v n="$active_name" -F'\t' 'NF >= 2 && $2 == n')
   fi

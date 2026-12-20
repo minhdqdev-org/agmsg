@@ -1128,10 +1128,64 @@ EOF
   fi
 }
 
+# Machine-wide Claude Code hooks (~/.claude/settings.json): SessionStart,
+# SessionEnd and the seat reminder run in every folder and do nothing for a
+# session that has no agent name (AGMSG_AGENT, or a folder that joined).
+# A folder's own agmsg hooks, when present, take over for that folder.
+_global_settings_file() {
+  printf '%s/settings.json' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+}
+
+do_global() {
+  local sub="${1:-status}" file tmp
+  file="$(_global_settings_file)"
+  case "$sub" in
+    status)
+      if [ -f "$file" ] && grep -qF "$SKILL_DIR/scripts/session-start.sh" "$file" 2>/dev/null; then
+        echo "global: on ($file)"
+      else
+        echo "global: off"
+      fi
+      return 0
+      ;;
+    on|off) ;;
+    *) echo "Usage: delivery.sh global on|off|status" >&2; exit 1 ;;
+  esac
+  case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) echo "agmsg: machine-wide hooks are not supported on Windows" >&2; exit 1 ;; esac
+  mkdir -p "$(dirname "$file")" || exit 1
+  local ev
+  if [ -f "$file" ]; then
+    for ev in SessionStart SessionEnd UserPromptSubmit; do
+      _agmsg_hooks_event_is_array "$file" "$ev" || exit 1
+    done
+  fi
+  tmp=$(mktemp "${TMPDIR:-/tmp}/agmsg-global.XXXXXX")
+  if [ -f "$file" ]; then cp "$file" "$tmp"; else printf '{}' > "$tmp"; fi
+  strip_agmsg_event_file "$tmp" SessionStart
+  strip_agmsg_event_file "$tmp" SessionEnd
+  strip_agmsg_event_file "$tmp" UserPromptSubmit
+  if [ "$sub" = on ]; then
+    local project='"${CLAUDE_PROJECT_DIR:-$PWD}"' script
+    for ev in SessionStart:session-start.sh SessionEnd:session-end.sh UserPromptSubmit:seat-reminder.sh; do
+      script="${ev#*:}"
+      add_event_entry_file "$tmp" "${ev%%:*}" "AGMSG_GLOBAL_HOOK=1 $(_agmsg_shq "$SKILL_DIR/scripts/$script") 'claude-code' $project" ""
+    done
+  fi
+  prune_empty_hooks_file "$tmp"
+  if [ -f "$file" ] && cmp -s "$tmp" "$file"; then
+    rm -f "$tmp"
+  else
+    cat "$tmp" > "$file" || { rm -f "$tmp"; echo "agmsg: could not write $file" >&2; exit 1; }
+    rm -f "$tmp"
+  fi
+  echo "global: $sub ($file)"
+}
+
 case "$ACTION" in
+  global)  do_global "$@" ;;
   set)     do_set "$@" ;;
   status)  do_status "$@" ;;
   stop)    do_stop "$@" ;;
   restart) do_restart "$@" ;;
-  *)       echo "Unknown action: $ACTION (use set|status|stop|restart)" >&2; exit 1 ;;
+  *)       echo "Unknown action: $ACTION (use set|status|stop|restart|global)" >&2; exit 1 ;;
 esac

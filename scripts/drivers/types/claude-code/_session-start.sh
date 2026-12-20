@@ -117,9 +117,16 @@ agmsg_session_start() {
   # reported below, once the seat is known, rather than skipped silently.
   local pid_unresolved=0
   agmsg_instance_is_composite "$my_instance" 2>/dev/null || pid_unresolved=1
-  local _tab _p_team _p_agent _rs _own _owner _n=0
+  local _tab _p_team _p_agent _rs _own _owner _n=0 env_named=0 pair_teams=""
   _tab="$(printf '\t')"
-  while IFS="$_tab" read -r _p_team _p_agent; do
+  # A session named by AGMSG_AGENT is that agent in every team it joined: no
+  # single seat to pick, and the folder plays no part.
+  if [ -n "${AGMSG_AGENT:-}" ] && [ -n "${PAIRS:-}" ]; then
+    env_named=1
+    pair_agent="$AGMSG_AGENT"
+    pair_teams="$(printf '%s\n' "$PAIRS" | cut -f1 | awk '!seen[$0]++')"
+  fi
+  while [ "$env_named" = 0 ] && IFS="$_tab" read -r _p_team _p_agent; do
     [ -n "$_p_team" ] && [ -n "$_p_agent" ] || continue
     _rs="$(agmsg_role_session_uuid "$_p_team" "$_p_agent" 2>/dev/null || true)"
     _owner=""
@@ -133,7 +140,9 @@ agmsg_session_start() {
   done <<EOF
 ${PAIRS:-}
 EOF
-  if [ "$_n" -eq 0 ]; then
+  if [ "$env_named" = 1 ]; then
+    :
+  elif [ "$_n" -eq 0 ]; then
     # Nothing recorded for this session. The seat is still decided when this
     # project has exactly one registered pair of this type: that is the seat
     # session-start.sh's own Monitor directive would watch (it only falls
@@ -153,14 +162,23 @@ EOF
     return 0
   fi
 
+  [ "$env_named" = 1 ] || pair_teams="$pair_team"
+  local seat_label="$pair_agent@$(printf '%s' "$pair_teams" | paste -sd, -)"
   if [ "$pid_unresolved" = 1 ]; then
     # The record still holds the destination of the process this session
     # replaced, so say the seat cannot be reached rather than leave it looking
     # addressable. Only a record that names this session is cleared (checked
     # under the write lock): a seat held by another live session keeps its own
     # destination.
-    if agmsg_role_session_mark_messaging_blocked "$pair_team" "$pair_agent" seat_pid_unresolved "$bare_sid"; then
-      echo "AGMSG delivery: this session's own process could not be identified, so the native channel is not used, no Monitor is armed, and the old delivery record for $pair_agent@$pair_team was cleared (agmsg daemon status shows seat_pid_unresolved). Next: run agmsg doctor."
+    local _cleared=0
+    while IFS= read -r pair_team; do
+      [ -n "$pair_team" ] || continue
+      agmsg_role_session_mark_messaging_blocked "$pair_team" "$pair_agent" seat_pid_unresolved "$bare_sid" && _cleared=1
+    done <<EOF
+$pair_teams
+EOF
+    if [ "$_cleared" = 1 ]; then
+      echo "AGMSG delivery: this session's own process could not be identified, so the native channel is not used, no Monitor is armed, and the old delivery record for $seat_label was cleared (agmsg daemon status shows seat_pid_unresolved). Next: run agmsg doctor."
     else
       echo "AGMSG delivery: this session's own process could not be identified, so the native channel is not used and no Monitor is armed. Next: run agmsg doctor."
     fi
@@ -179,13 +197,18 @@ EOF
   # "owning" the same pair, while a real --resume (new pid, old pid now
   # dead) correctly reclaims.
   local claim_result
-  claim_result="$(actas_lock_claim "$pair_team" "$pair_agent" "$my_instance" 2>/dev/null || true)"
-  [ -n "$claim_result" ] || claim_result="unknown:claim_failed"
-  if [ "$claim_result" != ok ]; then
-    echo "AGMSG delivery: seat $pair_agent@$pair_team could not be claimed ($claim_result), so the native channel is not used and no Monitor is armed. Next: run agmsg doctor."
-    AGMSG_SESSION_START_SKIP_DIRECTIVE=1
-    return 0
-  fi
+  while IFS= read -r pair_team; do
+    [ -n "$pair_team" ] || continue
+    claim_result="$(actas_lock_claim "$pair_team" "$pair_agent" "$my_instance" 2>/dev/null || true)"
+    [ -n "$claim_result" ] || claim_result="unknown:claim_failed"
+    if [ "$claim_result" != ok ]; then
+      echo "AGMSG delivery: seat $pair_agent@$pair_team could not be claimed ($claim_result), so the native channel is not used and no Monitor is armed. Next: run agmsg doctor."
+      AGMSG_SESSION_START_SKIP_DIRECTIVE=1
+      return 0
+    fi
+  done <<EOF
+$pair_teams
+EOF
 
   # Write, then read back: this is the SAME check the daemon itself applies
   # (a published messaging_socket) before it addresses this seat. Verify
@@ -193,10 +216,15 @@ EOF
   # Only now, holding the lock, may a missing record be created: an existing
   # record belongs to whoever it names, and the claim above is what shows the
   # seat is ours.
-  if [ -z "$(agmsg_role_session_get "$pair_team" "$pair_agent" type 2>/dev/null || true)" ]; then
-    agmsg_role_session_record "$pair_team" "$pair_agent" "$bare_sid" \
-      "$(agmsg_canonical_path "${PROJECT:-}" 2>/dev/null || printf '%s' "${PROJECT:-}")" "${TYPE:-}" "$my_instance"
-  fi
+  while IFS= read -r pair_team; do
+    [ -n "$pair_team" ] || continue
+    if [ -z "$(agmsg_role_session_get "$pair_team" "$pair_agent" type 2>/dev/null || true)" ]; then
+      agmsg_role_session_record "$pair_team" "$pair_agent" "$bare_sid" \
+        "$(agmsg_canonical_path "${PROJECT:-}" 2>/dev/null || printf '%s' "${PROJECT:-}")" "${TYPE:-}" "$my_instance"
+    fi
+  done <<EOF
+$pair_teams
+EOF
   # The one writer of the seat's destination (#2095), the same call actas makes.
   # It re-reads the daemon state and this project's choice, and records either
   # the destination or why this session cannot be reached.
@@ -204,13 +232,13 @@ EOF
     # shellcheck disable=SC1091
     . "${SKILL_DIR:-}/scripts/lib/seat-destination.sh"
   fi
-  agmsg_seat_destination_publish "$pair_team" "$pair_agent" "$bare_sid" \
+  agmsg_seat_destination_publish "$pair_teams" "$pair_agent" "$bare_sid" \
     "$(agmsg_canonical_path "${PROJECT:-}" 2>/dev/null || printf '%s' "${PROJECT:-}")"
   # The writer re-read the daemon state, so its answer, not the one read at the
   # top of this function, decides what this session is told.
   if [ "${SEAT_DEST_NATIVE:-0}" = 1 ] || [ "${SEAT_DEST_AGMSGD_STATE:-}" = stopped ]; then
     if [ "${SEAT_DEST_AGMSGD_STATE:-}" = stopped ]; then
-      echo "AGMSG delivery: this session's destination is recorded for $pair_agent@$pair_team; agmsgd will deliver to it directly once it is running."
+      echo "AGMSG delivery: this session's destination is recorded for $seat_label; agmsgd will deliver to it directly once it is running."
     else
       cat <<EOF
 AGMSG delivery: agmsgd is running and will deliver to this session directly (native channel). No Monitor needed.
@@ -219,7 +247,7 @@ EOF
     AGMSG_SESSION_START_SKIP_DIRECTIVE=1
     return 0
   fi
-  echo "AGMSG delivery: the delivery record for $pair_agent@$pair_team did not take (${SEAT_DEST_AGMSGD_REASON:-${SEAT_DEST_MONITOR_REASON:-delivery_record_did_not_take}}), so the native channel is not used and no Monitor is armed. Next: run agmsg doctor."
+  echo "AGMSG delivery: the delivery record for $seat_label did not take (${SEAT_DEST_AGMSGD_REASON:-${SEAT_DEST_MONITOR_REASON:-delivery_record_did_not_take}}), so the native channel is not used and no Monitor is armed. Next: run agmsg doctor."
   AGMSG_SESSION_START_SKIP_DIRECTIVE=1
   return 0
 }

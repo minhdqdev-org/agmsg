@@ -224,7 +224,7 @@ if [ "$RC" -eq 13 ] && [ "$TERMINAL" = plain ] && [ "$BARE_ID" = '-' ]; then
   # refusal. `from` is resolved the same way whoami.sh/send.sh already
   # resolve identity -- identities.sh's (project, type) -> registered
   # (team, agent) lookup -- restricted to THIS target's own team.
-  FROM_MATCHES="$("$SCRIPT_DIR/identities.sh" "$(pwd)" "$CALLER_TYPE" 2>/dev/null | awk -F'\t' -v t="$TEAM" '$1==t{print $2}')"
+  FROM_MATCHES="$("$SCRIPT_DIR/identities.sh" "$(pwd)" "$CALLER_TYPE" --self 2>/dev/null | awk -F'\t' -v t="$TEAM" '$1==t{print $2}')"
   FROM_N=0
   [ -n "$FROM_MATCHES" ] && FROM_N="$(printf '%s\n' "$FROM_MATCHES" | grep -c .)"
   FROM_AGENT=""
