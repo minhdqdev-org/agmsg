@@ -18,7 +18,7 @@ const os = require('os');
 const path = require('path');
 
 const PACKAGE_ROOT = path.join(__dirname, '..');
-const REPO_URL = 'https://github.com/minhdqdev/agmsg';
+const REPO_URL = 'https://github.com/minhdqdev-org/agmsg';
 const HOMEPAGE = 'https://agmsg.cc';
 const DEFAULT_SERVER = 'https://agmsg.minhdq.dev';
 const JOIN_TOOLS = ['bash', 'sqlite3', 'curl', 'python3', 'jq'];

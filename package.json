@@ -11,10 +11,10 @@
   "homepage": "https://agmsg.cc",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/minhdqdev/agmsg.git"
+    "url": "git+https://github.com/minhdqdev-org/agmsg.git"
   },
   "bugs": {
-    "url": "https://github.com/minhdqdev/agmsg/issues"
+    "url": "https://github.com/minhdqdev-org/agmsg/issues"
   },
   "author": "fujibee",
   "license": "MIT",
